@@ -107,66 +107,64 @@ function makeMotion(stage) {
     /* cut, dropped, pasted: prints land on top of each other, then the pile is swept off */
     gsap.set(objs, { opacity: 0 });
     objs.forEach((o, i) => {
-      const r = rnd(i, -9, 9, salt), x = rnd(i, -14, 14, salt + 3), y = rnd(i, -6, 6, salt + 5);
-      tl.set(o, { opacity: 1, zIndex: i + 1 }, i * 1.05)
-        .fromTo(o, { yPercent: -150, xPercent: x * .4, rotation: r - 24, scale: 1.18 }, { yPercent: y, xPercent: x, rotation: r, scale: 1, duration: .62, ease: 'power4.out' }, i * 1.05);
+      const r = rnd(i, -3.5, 3.5, salt), x = rnd(i, -7, 7, salt + 3), y = rnd(i, -3, 3, salt + 5);
+      tl.set(o, { zIndex: i + 1 }, i * 1.6)
+        .fromTo(o, { opacity: 0, yPercent: y - 14, xPercent: x, rotation: r * 2, scale: 1.04 }, { opacity: 1, yPercent: y, rotation: r, scale: 1, duration: 1.3, ease: 'expo.out' }, i * 1.6);
     });
-    tl.to(objs, { yPercent: '+=160', rotation: '+=14', duration: .7, ease: 'power3.in', stagger: { each: .06, from: 'end' } }, n * 1.05 + .9)
-      .set(objs, { opacity: 0 });
+    tl.to(objs, { opacity: 0, yPercent: '-=4', duration: 1, ease: 'power2.inOut' }, n * 1.6 + 1.2);
   }
 
   if (kind === 'deal') {
     /* prints dealt in from alternating sides, then cleared the other way */
     gsap.set(objs, { opacity: 0 });
     objs.forEach((o, i) => {
-      const side = i % 2 ? 1 : -1, r = rnd(i, -8, 8, salt);
-      tl.set(o, { opacity: 1, zIndex: i + 1 }, i * 1.1)
-        .fromTo(o, { xPercent: side * 170, yPercent: rnd(i, -20, 20, salt + 2), rotation: side * 30 }, { xPercent: rnd(i, -12, 12, salt + 4), yPercent: rnd(i, -5, 5, salt + 6), rotation: r, duration: .8, ease: 'expo.out' }, i * 1.1);
+      const side = i % 2 ? 1 : -1, r = rnd(i, -2.5, 2.5, salt);
+      tl.set(o, { zIndex: i + 1 }, i * 1.6)
+        .fromTo(o, { opacity: 0, xPercent: side * 22, rotation: side * 4 }, { opacity: 1, xPercent: rnd(i, -6, 6, salt + 4), yPercent: rnd(i, -3, 3, salt + 6), rotation: r, duration: 1.4, ease: 'expo.out' }, i * 1.6);
     });
-    tl.to(objs, { xPercent: i => (i % 2 ? -1 : 1) * 190, rotation: '+=18', duration: .75, ease: 'power3.in', stagger: { each: .07, from: 'end' } }, n * 1.1 + .9)
-      .set(objs, { opacity: 0 });
+    tl.to(objs, { opacity: 0, duration: 1, ease: 'power2.inOut' }, n * 1.6 + 1.2);
   }
 
   if (kind === 'flip' || kind === 'turn') {
     /* a print turning in space like an object on a turntable; it swaps for the next one edge-on */
-    const tilt = kind === 'turn' ? { rotationX: 12, rotation: -7 } : { rotationX: 6, rotation: 2 };
+    const tilt = kind === 'turn' ? { rotationX: 7, rotation: -2.5 } : { rotationX: 3, rotation: 0 };
     gsap.set(objs, { opacity: 0, ...tilt, transformPerspective: 1400 });
-    const per = kind === 'turn' ? 3.4 : 3;
+    const per = kind === 'turn' ? 4.6 : 4.2;
     objs.forEach((o, i) => {
       const t = i * per;
       tl.set(o, { opacity: 1 }, t)
-        .fromTo(o, { rotationY: -90 }, { rotationY: -16, duration: per * .3, ease: 'power3.out' }, t)
-        .to(o, { rotationY: 16, duration: per * .45, ease: 'sine.inOut' }, t + per * .3)
+        .fromTo(o, { rotationY: -90 }, { rotationY: -9, duration: per * .3, ease: 'expo.out' }, t)
+        .to(o, { rotationY: 9, duration: per * .45, ease: 'sine.inOut' }, t + per * .3)
         .to(o, { rotationY: 90, duration: per * .25, ease: 'power3.in' }, t + per * .75)
         .set(o, { opacity: 0 }, t + per);
-      tl.fromTo(o, { yPercent: -3 }, { yPercent: 3, duration: per / 2, ease: 'sine.inOut', yoyo: true, repeat: 1 }, t);
+      tl.fromTo(o, { yPercent: -1.5 }, { yPercent: 1.5, duration: per / 2, ease: 'sine.inOut', yoyo: true, repeat: 1 }, t);
     });
   }
 
   if (kind === 'swing') {
     /* the heart on its chain: a slow pendulum, turning on the chain to show the next view */
     gsap.set(objs, { opacity: 0, transformPerspective: 1600 });
-    const per = 3.6;
+    const per = 4.6;
     objs.forEach((o, i) => {
       const t = i * per;
       tl.set(o, { opacity: 1 }, t)
-        .fromTo(o, { rotationY: -90 }, { rotationY: 0, duration: .9, ease: 'power3.out' }, t)
-        .to(o, { rotationY: 90, duration: .7, ease: 'power3.in' }, t + per - .7)
+        .fromTo(o, { rotationY: -90 }, { rotationY: 0, duration: 1.2, ease: 'expo.out' }, t)
+        .to(o, { rotationY: 90, duration: .9, ease: 'power3.in' }, t + per - .9)
         .set(o, { opacity: 0 }, t + per);
     });
-    extra.push(gsap.fromTo(objs, { rotation: -5 }, { rotation: 5, duration: 1.8, ease: 'sine.inOut', yoyo: true, repeat: -1, paused: true }));
+    extra.push(gsap.fromTo(objs, { rotation: -2.2 }, { rotation: 2.2, duration: 2.6, ease: 'sine.inOut', yoyo: true, repeat: -1, paused: true }));
   }
 
   if (kind === 'cut') {
     /* editorial cuts: each frame wipes in over the last and settles from a slight zoom */
     gsap.set(objs, { opacity: 0 });
-    const per = 1.5;
+    const per = 2.6;
     objs.forEach((o, i) => {
       const t = i * per, p = o.querySelector('.pic');
       tl.set(o, { opacity: 1, zIndex: 1 + i }, t)
-        .fromTo(o, { clipPath: i % 2 ? 'inset(0% 0% 0% 100%)' : 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: .7, ease: 'expo.inOut' }, t)
-        .fromTo(p, { scale: 1.16 }, { scale: 1, duration: per + .8, ease: 'power2.out' }, t);
-      if (i > 0) tl.set(objs[i - 1], { opacity: 0 }, t + .72);
+        .fromTo(o, { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.3, ease: 'expo.inOut' }, t)
+        .fromTo(p, { scale: 1.07 }, { scale: 1, duration: per + 1.2, ease: 'power1.out' }, t);
+      if (i > 0) tl.set(objs[i - 1], { opacity: 0 }, t + 1.32);
     });
     tl.set(objs[n - 1], { zIndex: 0 }, n * per).set(objs[0], { opacity: 1, zIndex: 1 }, n * per)
       .to({}, { duration: .01 }, n * per);
@@ -175,7 +173,7 @@ function makeMotion(stage) {
   if (kind === 'pan') {
     /* a slow strip of frames sliding past, like walking the row of cars */
     gsap.set(objs, { opacity: 1 });
-    let off = 0, speed = hero ? 46 : 30, boost = 1, widths = [], starts = [], total = 0;
+    let off = 0, speed = hero ? 30 : 18, boost = 1, widths = [], starts = [], total = 0;
     const measure = () => { widths = objs.map(o => o.offsetWidth); starts = []; total = 0; widths.forEach(w => { starts.push(total); total += w; }); };
     measure();
     const tick = (t, dt) => {
@@ -214,7 +212,7 @@ function initStages(root) {
     if (!m) return;
     motions.set(s, m); io.observe(s);
     const hov = s.closest('.tile-a') || s;
-    if (fine) { hov.addEventListener('mouseenter', () => m.speed(2.6)); hov.addEventListener('mouseleave', () => m.speed(1)); }
+    if (fine) { hov.addEventListener('mouseenter', () => m.speed(1.7)); hov.addEventListener('mouseleave', () => m.speed(1)); }
   });
 }
 function pauseStages(root) { root.querySelectorAll('.stage').forEach(s => motions.get(s)?.pause()); }
@@ -297,11 +295,11 @@ function enter(view, d = 0) {
 /* the footer heart hangs from its bail and swings with the scroll */
 let swingTo = null, lastY = 0;
 function footerMotion() {
-  const m = document.querySelector('.foot-mark svg'); if (!m || reduce) return;
-  gsap.fromTo(m, { yPercent: 30, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 1.4, ease: 'expo.out', scrollTrigger: { trigger: '.foot', start: 'top 90%', once: true } });
+  const m = document.querySelector('.foot-name span'); if (!m || reduce) return;
+  gsap.fromTo(m, { yPercent: 100 }, { yPercent: 0, duration: 1.6, ease: 'expo.out', scrollTrigger: { trigger: '.foot', start: 'top 90%', once: true } });
 }
 if (!reduce) {
-  const svg = document.querySelector('.foot-mark svg');
+  const svg = null;
   if (svg) {
     swingTo = gsap.quickTo(svg, 'rotation', { duration: 1.6, ease: 'elastic.out(1, .3)' });
     gsap.ticker.add(() => { const y = window.scrollY, v = y - lastY; lastY = y; if (Math.abs(v) > .5) swingTo(gsap.utils.clamp(-10, 10, v * .35)); else swingTo(0); });
@@ -330,18 +328,18 @@ function cover(label) {
     gsap.set(curtain, { visibility: 'visible' });
     cLabel.textContent = label || '';
     gsap.timeline({ onComplete: res })
-      .to(shape, { b: 0, duration: .55, ease: 'power3.inOut', onUpdate: drawCurtain }, 0)
-      .to(shape, { a: 0, duration: .5, ease: 'power3.inOut', onUpdate: drawCurtain }, .1)
+      .to(shape, { b: 0, duration: .7, ease: 'power4.inOut', onUpdate: drawCurtain }, 0)
+      .to(shape, { a: 0, duration: .65, ease: 'power4.inOut', onUpdate: drawCurtain }, .08)
       .fromTo([cMark, cLabel], { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .45, ease: 'expo.out', stagger: .06 }, .38)
-      .fromTo(cMark, { rotationY: -180 }, { rotationY: 0, duration: .8, ease: 'expo.out' }, .38);
+      
   });
 }
 function uncover() {
   return new Promise(res => {
     gsap.timeline({ onComplete() { gsap.set(curtain, { visibility: 'hidden' }); res(); } })
       .to([cMark, cLabel], { opacity: 0, y: -30, duration: .3, ease: 'power2.in', stagger: .04 }, 0)
-      .to(shape, { c: 0, duration: .6, ease: 'power3.inOut', onUpdate: drawCurtain }, .15)
-      .to(shape, { d: 0, duration: .7, ease: 'power3.inOut', onUpdate: drawCurtain }, .22);
+      .to(shape, { c: 0, duration: .8, ease: 'power4.inOut', onUpdate: drawCurtain }, .15)
+      .to(shape, { d: 0, duration: .85, ease: 'power4.inOut', onUpdate: drawCurtain }, .2);
   });
 }
 
