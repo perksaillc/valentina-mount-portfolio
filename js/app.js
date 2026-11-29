@@ -278,16 +278,13 @@ function enter(view, d = 0) {
   });
   view.querySelectorAll('.feature').forEach(f => {
     gsap.fromTo(f.querySelector('.feat-pic, .feat-vid'), { y: 80, rotation: -2.5, opacity: 0 }, { y: 0, rotation: 0, opacity: 1, duration: 1.2, ease: 'expo.out', scrollTrigger: { trigger: f, start: 'top 85%', once: true } });
-    gsap.fromTo(f.querySelector('figcaption'), { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: .9, ease: 'expo.out', delay: .2, scrollTrigger: { trigger: f, start: 'top 75%', once: true } });
   });
   view.querySelectorAll('.ptitle').forEach(p => {
     gsap.fromTo(p.querySelectorAll('h2 > span'), { yPercent: 70, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 1, ease: 'expo.out', stagger: .1, scrollTrigger: { trigger: p, start: 'top 92%', once: true } });
   });
-  view.querySelectorAll('.info > div, .about-list li, .chips').forEach(d => {
+  view.querySelectorAll('.about-text > *').forEach(d => {
     gsap.fromTo(d, { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: .8, ease: 'expo.out', scrollTrigger: { trigger: d, start: 'top 94%', once: true } });
   });
-  ScrollTrigger.batch(view.querySelectorAll('.lab-item'), { start: 'top 95%', once: true,
-    onEnter: els => gsap.fromTo(els, { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: .9, ease: 'expo.out', stagger: .06, overwrite: 'auto' }) });
   footerMotion();
   ScrollTrigger.refresh();
 }
@@ -310,7 +307,7 @@ if (!reduce) {
    router + curtain
    ====================================================================== */
 const views = Object.fromEntries([...document.querySelectorAll('main > .view')].map(v => [v.id, v]));
-const ALIAS = { '': 'work', top: 'work', hero: 'work', home: 'work', archive: 'lab', details: 'lab', siesta: 'video', signshop: 'signs' };
+const ALIAS = { '': 'work', top: 'work', hero: 'work', home: 'work', archive: 'work', details: 'work', lab: 'work', siesta: 'video', signshop: 'signs' };
 const resolve = h => { const k = decodeURIComponent(h.replace(/^#\/?/, '')); return views[k] ? k : (ALIAS[k] && views[ALIAS[k]] ? ALIAS[k] : (k === 'contact' ? 'contact' : 'work')); };
 let current = null, busy = false, queued = null;
 const scrolls = {};
@@ -362,9 +359,9 @@ async function go(hash, { instant = false, pop = false } = {}) {
   busy = true;
   const prev = current, next = views[id];
   if (prev) scrolls[prev] = window.scrollY;
-  const label = (next.querySelector('h2 .g') || next.querySelector('h2 .d'))?.textContent || 'Work';
+  const label = next.querySelector('h2 .d')?.textContent || 'Work';
   document.querySelector('.cur')?.classList.remove('is-on');
-  if (!instant && !reduce) await cover(id === 'work' ? 'Work' : label);
+  if (!instant && !reduce) await cover(id === 'work' ? 'Work' : id === 'about' ? 'About' : label);
   else if (!instant && reduce) await new Promise(r => gsap.to('main', { opacity: 0, duration: .15, onComplete: r }));
   if (prev) { pauseStages(views[prev]); pauseVideos(views[prev]); }
   setOn(id); current = id;
@@ -406,7 +403,7 @@ function lbList() {
   const seen = new Set(), out = [], v = views[current] || document;
   const push = id => { if (!seen.has(id) && byId(id) && byId(id).type !== 'MOV') { seen.add(id); out.push(id); } };
   v.querySelectorAll('.lb[data-lb]:not([data-lb-alias])').forEach(b => push(b.dataset.lb));
-  v.querySelectorAll('.lb[data-lb]:not(.lab-item[hidden] .lb)').forEach(b => push(b.dataset.lb));
+  v.querySelectorAll('.lb[data-lb]').forEach(b => push(b.dataset.lb));
   return out;
 }
 function flipFrom(from, to) {
@@ -419,9 +416,9 @@ function renderLb(f) {
   lbStage.insertAdjacentHTML('afterbegin', picHTML(f, { sizes: '92vw', maxWidth: 1600, ar: false }).replace('loading="lazy"', 'loading="eager"'));
   const p = lbStage.querySelector('.pic');
   p.style.setProperty('--ar', `${f.w}/${f.h}`); p.style.setProperty('--arn', (f.w / f.h).toFixed(4));
-  lb.querySelector('.lightbox-text .t').textContent = f.caption || f.title;
-  lb.querySelector('.lightbox-text .m').textContent = f.title;
-  lb.querySelector('.where').textContent = views[current]?.querySelector('h2 .g')?.textContent || '';
+  lb.querySelector('.lightbox-text .t').textContent = '';
+  lb.querySelector('.lightbox-text .m').textContent = '';
+  lb.querySelector('.where').textContent = current === 'work' ? '' : views[current]?.querySelector('h2 .d')?.textContent || '';
   lb.querySelector('.pos').textContent = `${pad(lbIndex + 1)} / ${pad(lbGroup.length)}`;
   lb.querySelectorAll('.lightbox-nav').forEach(b => { b.hidden = lbGroup.length < 2; });
   [1, -1].forEach(d => { const nf = byId(lbGroup[(lbIndex + d + lbGroup.length) % lbGroup.length]); if (nf) { const im = new Image(); im.src = `assets/img/${nf.id}-${nf.w >= 960 ? 960 : 480}.webp`; } });
@@ -474,19 +471,6 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') stepLb(-1);
   if (e.key === 'Tab') { const f = [...lb.querySelectorAll('button:not([hidden])')]; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } }
 });
-
-/* ======================================================================
-   lab filter
-   ====================================================================== */
-const chips = [...document.querySelectorAll('.chip')];
-chips.forEach(c => c.addEventListener('click', () => {
-  const k = c.dataset.cat;
-  chips.forEach(x => x.setAttribute('aria-pressed', String(x === c)));
-  const items = [...document.querySelectorAll('.lab-item')];
-  items.forEach(it => { it.hidden = !(k === 'all' || it.dataset.cat === k); });
-  if (!reduce) gsap.fromTo(items.filter(i => !i.hidden), { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: .7, ease: 'expo.out', stagger: .03, overwrite: 'auto' });
-  ScrollTrigger.refresh(); lenis?.resize();
-}));
 
 /* ======================================================================
    cursor label
