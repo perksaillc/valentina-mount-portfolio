@@ -285,8 +285,28 @@ function enter(view, d = 0) {
   view.querySelectorAll('.view-contact > *').forEach(d => {
     gsap.fromTo(d, { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: .8, ease: 'expo.out', scrollTrigger: { trigger: d, start: 'top 94%', once: true } });
   });
+  sideways(view, d);
   footerMotion();
   ScrollTrigger.refresh();
+}
+
+/* project pages: on wide screens the page scroll moves the pieces sideways */
+let sideMM = null;
+function sideways(view, d) {
+  const hs = view.querySelector('.hs'); if (!hs) { sideMM?.revert(); sideMM = null; return; }
+  const track = hs.querySelector('.hs-track'), bar = view.querySelector('.hs-bar span');
+  gsap.set(track, { x: 0 });
+  if (!reduce) {
+    gsap.fromTo(view.querySelectorAll('.hs-intro > *'), { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 1.1, ease: 'expo.out', stagger: .08, delay: d });
+    gsap.fromTo(view.querySelectorAll('.hs-item'), { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.3, ease: 'expo.inOut', stagger: .1, delay: d + .15 });
+  }
+  sideMM?.revert(); sideMM = gsap.matchMedia();
+  sideMM.add('(min-width: 900px)', () => {
+  const dist = () => Math.max(0, track.scrollWidth - innerWidth);
+  gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: hs, start: () => 'top top+=' + (document.querySelector('.bar')?.offsetHeight || 0), end: () => '+=' + dist(), pin: true, scrub: reduce ? true : .8, invalidateOnRefresh: true,
+    onUpdate: st => bar && gsap.set(bar, { scale: `${st.progress} 1` }),
+    onToggle: st => bar && gsap.to(bar.parentNode, { opacity: st.isActive ? 1 : 0, duration: .3 }) } });
+  });
 }
 
 /* the footer heart hangs from its bail and swings with the scroll */
@@ -344,6 +364,9 @@ function setOn(id) {
   Object.values(views).forEach(v => { const on = v.id === id; v.classList.toggle('is-on', on); v.setAttribute('aria-hidden', String(!on)); v.inert = !on; });
   document.querySelectorAll('[data-nav]').forEach(a => { const k = a.dataset.nav; a.toggleAttribute('aria-current', k === id || (k === 'work' && views[id]?.classList.contains('view-project'))); if (a.hasAttribute('aria-current')) a.setAttribute('aria-current', 'page'); });
   document.title = views[id].dataset.title || 'Valentina Mount';
+  const rs = document.documentElement.style, v = views[id];
+  rs.setProperty('--bg', v.dataset.field || '#ffffff'); rs.setProperty('--fg', v.dataset.ink || '#0a0a0a');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', v.dataset.field || '#ffffff');
 }
 
 async function go(hash, { instant = false, pop = false } = {}) {
