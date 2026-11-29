@@ -282,7 +282,7 @@ function enter(view, d = 0) {
   view.querySelectorAll('.ptitle').forEach(p => {
     gsap.fromTo(p.querySelectorAll('h2 > span'), { yPercent: 70, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 1, ease: 'expo.out', stagger: .1, scrollTrigger: { trigger: p, start: 'top 92%', once: true } });
   });
-  view.querySelectorAll('.about-text > *').forEach(d => {
+  view.querySelectorAll('.view-contact > *').forEach(d => {
     gsap.fromTo(d, { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: .8, ease: 'expo.out', scrollTrigger: { trigger: d, start: 'top 94%', once: true } });
   });
   footerMotion();
@@ -307,8 +307,8 @@ if (!reduce) {
    router + curtain
    ====================================================================== */
 const views = Object.fromEntries([...document.querySelectorAll('main > .view')].map(v => [v.id, v]));
-const ALIAS = { '': 'work', top: 'work', hero: 'work', home: 'work', archive: 'work', details: 'work', lab: 'work', siesta: 'video', signshop: 'signs' };
-const resolve = h => { const k = decodeURIComponent(h.replace(/^#\/?/, '')); return views[k] ? k : (ALIAS[k] && views[ALIAS[k]] ? ALIAS[k] : (k === 'contact' ? 'contact' : 'work')); };
+const ALIAS = { '': 'work', top: 'work', hero: 'work', home: 'work', archive: 'work', details: 'work', lab: 'work', about: 'contact', info: 'contact', siesta: 'video', signshop: 'signs' };
+const resolve = h => { const k = decodeURIComponent(h.replace(/^#\/?/, '')); return views[k] ? k : (ALIAS[k] && views[ALIAS[k]] ? ALIAS[k] : 'work'); };
 let current = null, busy = false, queued = null;
 const scrolls = {};
 
@@ -349,19 +349,13 @@ function setOn(id) {
 async function go(hash, { instant = false, pop = false } = {}) {
   const id = resolve(hash);
   if (busy) { queued = [hash, { pop }]; return; }
-  if (id === 'contact') {
-    if (!current) { setOn('work'); current = 'work'; initStages(views.work); enter(views.work); }
-    const f = document.getElementById('contact');
-    if (lenis) lenis.scrollTo(f, { duration: 1.4 }); else f.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
-    return;
-  }
   if (id === current) { if (lenis) lenis.scrollTo(0, { duration: 1.1 }); else window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); return; }
   busy = true;
   const prev = current, next = views[id];
   if (prev) scrolls[prev] = window.scrollY;
   const label = next.querySelector('h2 .d')?.textContent || 'Work';
   document.querySelector('.cur')?.classList.remove('is-on');
-  if (!instant && !reduce) await cover(id === 'work' ? 'Work' : id === 'about' ? 'About' : label);
+  if (!instant && !reduce) await cover(id === 'work' ? 'Work' : id === 'contact' ? 'Contact' : label);
   else if (!instant && reduce) await new Promise(r => gsap.to('main', { opacity: 0, duration: .15, onComplete: r }));
   if (prev) { pauseStages(views[prev]); pauseVideos(views[prev]); }
   setOn(id); current = id;
