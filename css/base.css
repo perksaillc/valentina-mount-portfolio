@@ -60,10 +60,10 @@ main { padding-top: var(--bar-h); display: block; outline: 0; }
 .intro {
   margin: 0; padding: clamp(40px, 9vh, 112px) var(--g) clamp(40px, 8vh, 96px);
   font: 300 clamp(30px, 4.6vw, 104px)/1.04 var(--sans); letter-spacing: -.045em; text-transform: uppercase;
-  text-align: justify; hyphens: none;
+  text-align: left; hyphens: none; max-width: 22ch;
 }
 .intro b { font: italic 400 1.08em/.9 var(--display); letter-spacing: -.03em; text-transform: none; }
-.intro .ln { text-align-last: justify; }
+.intro .ln { text-align-last: auto; }
 .intro > div:last-child .ln, .intro > .ln:last-child { text-align-last: auto; }
 @media (max-width: 599px) { .intro { font-size: 10.4vw; text-align: left; padding-block: 36px 32px; } }
 
