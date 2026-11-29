@@ -104,6 +104,24 @@ function reveal(view) {
   view.querySelectorAll('.rv:not(.in)').forEach(el => { if (reduce || !rio) el.classList.add('in'); else rio.observe(el); });
 }
 
+/* ---------- home tiles: each project's pieces cross-fade slowly while the tile is on screen ---------- */
+const shows = new Map();
+const sio = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+  const sh = shows.get(e.target); if (!sh) return;
+  if (e.isIntersecting && e.target.closest('.view')?.classList.contains('is-on')) sh.play(); else sh.stop();
+})) : null;
+function initSlides(root) {
+  if (reduce || !sio) return;
+  root.querySelectorAll('.slides').forEach((s, i) => {
+    if (shows.has(s)) return;
+    const items = [...s.children]; if (items.length < 2) return;
+    let k = 0, t = null;
+    const step = () => { items[k].classList.remove('on'); k = (k + 1) % items.length; items[k].classList.add('on'); };
+    shows.set(s, { play() { if (!t) t = setInterval(step, 2800 + (i % 3) * 700); }, stop() { clearInterval(t); t = null; } });
+    sio.observe(s);
+  });
+}
+
 /* ---------- router ---------- */
 const main = document.getElementById('main');
 const views = Object.fromEntries([...main.querySelectorAll(':scope > .view')].map(v => [v.id, v]));
@@ -134,6 +152,7 @@ async function go(hash, { pop = false, first = false } = {}) {
   setOn(id); current = id;
   window.scrollTo(0, pop && scrolls[id] != null ? scrolls[id] : 0);
   views[id].querySelectorAll('.vid[data-video]').forEach(initVideo);
+  initSlides(views[id]);
   main.getAnimations().forEach(a => a.cancel());
   if (!reduce) main.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: first ? 700 : 500, easing: EASE });
   requestAnimationFrame(() => reveal(views[id]));
