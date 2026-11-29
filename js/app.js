@@ -55,172 +55,18 @@ function expandMarkers(html, files) {
   });
 }
 
-/* Valentina Mount — runtime.
-   views (one at a time, hash routed) · curtain page changes · moving stages · lazy video · viewer · cursor label */
+/* Valentina Mount — runtime. No libraries.
+   views (one at a time, hash routed, a short fade between them) · reveal on scroll · lazy films · image viewer */
 
 const html = document.documentElement;
 html.classList.remove('no-js'); html.classList.add('js');
-const mq = q => window.matchMedia(q).matches;
-const reduce = mq('(prefers-reduced-motion: reduce)');
-const fine = mq('(hover: hover) and (pointer: fine)');
-const wait = ms => new Promise(r => setTimeout(r, ms));
-const pad = n => String(n).padStart(2, '0');
-const seeded = (i, s = 1) => { const x = Math.sin(i * 9301 + s * 49297) * 233280; return x - Math.floor(x); };
-const rnd = (i, a, b, s) => a + (b - a) * seeded(i, s);
-
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const manifest = JSON.parse(document.getElementById('files-json')?.textContent || '{"files":[]}');
-const files = manifest.files;
-const byId = id => files.find(f => f.id === id);
+const byId = id => manifest.files.find(f => f.id === id);
+const EASE = 'cubic-bezier(.2, .7, .2, 1)';
 
-const { gsap, ScrollTrigger, SplitText } = window;
-if (!gsap) { html.classList.remove('js'); html.classList.add('no-js'); throw new Error('gsap missing: static fallback'); }
-gsap.registerPlugin(...[ScrollTrigger, SplitText].filter(Boolean));
-window.VM = window.VM || { section() {} };
-
-/* ---------- smooth scroll ---------- */
-let lenis = null;
-if (window.Lenis && !reduce) {
-  lenis = new window.Lenis({ lerp: .11, wheelMultiplier: 1 });
-  lenis.on('scroll', ScrollTrigger.update);
-  gsap.ticker.add(t => lenis.raf(t * 1000));
-  gsap.ticker.lagSmoothing(0);
-}
-const toTop = () => { if (lenis) lenis.scrollTo(0, { immediate: true, force: true }); else window.scrollTo(0, 0); };
-history.scrollRestoration = 'manual';
-
-/* ======================================================================
-   stages: each one keeps moving while it is on screen
-   ====================================================================== */
-const motions = new Map();
-
-function makeMotion(stage) {
-  const kind = stage.dataset.motion;
-  const objs = [...stage.querySelectorAll(':scope > .obj')];
-  const hero = stage.classList.contains('stage-hero');
-  if (kind === 'video' || !objs.length) return null;
-  if (reduce) { gsap.set(objs[0], { opacity: 1 }); return null; }
-  const n = objs.length, salt = [...stage.closest('[id]')?.id || 'x'].reduce((a, c) => a + c.charCodeAt(0), 0) + (hero ? 7 : 0);
-  const tl = gsap.timeline({ paused: true, repeat: -1 });
-  const extra = [];
-
-  if (kind === 'pile') {
-    /* cut, dropped, pasted: prints land on top of each other, then the pile is swept off */
-    gsap.set(objs, { opacity: 0 });
-    objs.forEach((o, i) => {
-      const r = rnd(i, -3.5, 3.5, salt), x = rnd(i, -7, 7, salt + 3), y = rnd(i, -3, 3, salt + 5);
-      tl.set(o, { zIndex: i + 1 }, i * 1.6)
-        .fromTo(o, { opacity: 0, yPercent: y - 14, xPercent: x, rotation: r * 2, scale: 1.04 }, { opacity: 1, yPercent: y, rotation: r, scale: 1, duration: 1.3, ease: 'expo.out' }, i * 1.6);
-    });
-    tl.to(objs, { opacity: 0, yPercent: '-=4', duration: 1, ease: 'power2.inOut' }, n * 1.6 + 1.2);
-  }
-
-  if (kind === 'deal') {
-    /* prints dealt in from alternating sides, then cleared the other way */
-    gsap.set(objs, { opacity: 0 });
-    objs.forEach((o, i) => {
-      const side = i % 2 ? 1 : -1, r = rnd(i, -2.5, 2.5, salt);
-      tl.set(o, { zIndex: i + 1 }, i * 1.6)
-        .fromTo(o, { opacity: 0, xPercent: side * 22, rotation: side * 4 }, { opacity: 1, xPercent: rnd(i, -6, 6, salt + 4), yPercent: rnd(i, -3, 3, salt + 6), rotation: r, duration: 1.4, ease: 'expo.out' }, i * 1.6);
-    });
-    tl.to(objs, { opacity: 0, duration: 1, ease: 'power2.inOut' }, n * 1.6 + 1.2);
-  }
-
-  if (kind === 'flip' || kind === 'turn') {
-    /* a print turning in space like an object on a turntable; it swaps for the next one edge-on */
-    const tilt = kind === 'turn' ? { rotationX: 7, rotation: -2.5 } : { rotationX: 3, rotation: 0 };
-    gsap.set(objs, { opacity: 0, ...tilt, transformPerspective: 1400 });
-    const per = kind === 'turn' ? 4.6 : 4.2;
-    objs.forEach((o, i) => {
-      const t = i * per;
-      tl.set(o, { opacity: 1 }, t)
-        .fromTo(o, { rotationY: -90 }, { rotationY: -9, duration: per * .3, ease: 'expo.out' }, t)
-        .to(o, { rotationY: 9, duration: per * .45, ease: 'sine.inOut' }, t + per * .3)
-        .to(o, { rotationY: 90, duration: per * .25, ease: 'power3.in' }, t + per * .75)
-        .set(o, { opacity: 0 }, t + per);
-      tl.fromTo(o, { yPercent: -1.5 }, { yPercent: 1.5, duration: per / 2, ease: 'sine.inOut', yoyo: true, repeat: 1 }, t);
-    });
-  }
-
-  if (kind === 'swing') {
-    /* the heart on its chain: a slow pendulum, turning on the chain to show the next view */
-    gsap.set(objs, { opacity: 0, transformPerspective: 1600 });
-    const per = 4.6;
-    objs.forEach((o, i) => {
-      const t = i * per;
-      tl.set(o, { opacity: 1 }, t)
-        .fromTo(o, { rotationY: -90 }, { rotationY: 0, duration: 1.2, ease: 'expo.out' }, t)
-        .to(o, { rotationY: 90, duration: .9, ease: 'power3.in' }, t + per - .9)
-        .set(o, { opacity: 0 }, t + per);
-    });
-    extra.push(gsap.fromTo(objs, { rotation: -2.2 }, { rotation: 2.2, duration: 2.6, ease: 'sine.inOut', yoyo: true, repeat: -1, paused: true }));
-  }
-
-  if (kind === 'cut') {
-    /* editorial cuts: each frame wipes in over the last and settles from a slight zoom */
-    gsap.set(objs, { opacity: 0 });
-    const per = 2.6;
-    objs.forEach((o, i) => {
-      const t = i * per, p = o.querySelector('.pic');
-      tl.set(o, { opacity: 1, zIndex: 1 + i }, t)
-        .fromTo(o, { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.3, ease: 'expo.inOut' }, t)
-        .fromTo(p, { scale: 1.07 }, { scale: 1, duration: per + 1.2, ease: 'power1.out' }, t);
-      if (i > 0) tl.set(objs[i - 1], { opacity: 0 }, t + 1.32);
-    });
-    tl.set(objs[n - 1], { zIndex: 0 }, n * per).set(objs[0], { opacity: 1, zIndex: 1 }, n * per)
-      .to({}, { duration: .01 }, n * per);
-  }
-
-  if (kind === 'pan') {
-    /* a slow strip of frames sliding past, like walking the row of cars */
-    gsap.set(objs, { opacity: 1 });
-    let off = 0, speed = hero ? 30 : 18, boost = 1, widths = [], starts = [], total = 0;
-    const measure = () => { widths = objs.map(o => o.offsetWidth); starts = []; total = 0; widths.forEach(w => { starts.push(total); total += w; }); };
-    measure();
-    const tick = (t, dt) => {
-      if (!total) measure();
-      off += speed * boost * dt / 1000;
-      objs.forEach((o, i) => gsap.set(o, { x: gsap.utils.wrap(-widths[i], total - widths[i], starts[i] - off) }));
-    };
-    let on = false;
-    const ctl = {
-      play() { if (!on) { on = true; gsap.ticker.add(tick); } },
-      pause() { if (on) { on = false; gsap.ticker.remove(tick); } },
-      speed(s) { gsap.to({ v: boost }, { v: s, duration: .6, onUpdate() { boost = this.targets()[0].v; } }); },
-      measure,
-    };
-    tick(0, 0);
-    return ctl;
-  }
-
-  return {
-    play() { tl.play(); extra.forEach(e => e.play()); },
-    pause() { tl.pause(); extra.forEach(e => e.pause()); },
-    speed(s) { gsap.to([tl, ...extra], { timeScale: s, duration: .5 }); },
-    measure() {},
-  };
-}
-
-const io = new IntersectionObserver(es => es.forEach(e => {
-  const m = motions.get(e.target); if (!m) return;
-  if (e.isIntersecting && e.target.closest('.view')?.classList.contains('is-on')) m.play(); else m.pause();
-}), { rootMargin: '80px' });
-
-function initStages(root) {
-  root.querySelectorAll('.stage').forEach(s => {
-    if (motions.has(s)) return;
-    const m = makeMotion(s);
-    if (!m) return;
-    motions.set(s, m); io.observe(s);
-    const hov = s.closest('.tile-a') || s;
-    if (fine) { hov.addEventListener('mouseenter', () => m.speed(1.7)); hov.addEventListener('mouseleave', () => m.speed(1)); }
-  });
-}
-function pauseStages(root) { root.querySelectorAll('.stage').forEach(s => motions.get(s)?.pause()); }
-window.addEventListener('resize', () => motions.forEach(m => m.measure?.()));
-
-/* ======================================================================
-   lazy video (muted autoplay while visible, a sound toggle, tap-to-play fallback)
-   ====================================================================== */
+/* ---------- films: load when near, play muted when in view, one with sound at a time ---------- */
 let unmuted = null;
 function initVideo(fig) {
   const v = fig.querySelector('video'); if (!v || fig.dataset.ready) return;
@@ -243,155 +89,55 @@ function initVideo(fig) {
     if (on && v.paused) v.play().catch(() => {});
   });
 }
-function pauseVideos(root) { root.querySelectorAll('video').forEach(v => { v.pause(); if (!v.muted) { v.muted = true; unmuted = null; const b = v.closest('.vid')?.querySelector('.vid-sound'); if (b) { b.setAttribute('aria-pressed', 'false'); b.textContent = 'sound off'; } } }); }
-
-/* ======================================================================
-   entrances (run each time a view is shown)
-   ====================================================================== */
-let splits = [];
-function enter(view, d = 0) {
-  ScrollTrigger.getAll().forEach(t => t.kill());
-  splits.forEach(s => s.revert?.()); splits = [];
-  if (reduce) return;
-  const intro = view.querySelector('.intro');
-  if (intro && SplitText && !mq('(max-width: 599px)')) {
-    const s = SplitText.create(intro, { type: 'lines', mask: 'lines', linesClass: 'ln', autoSplit: true,
-      onSplit: self => gsap.from(self.lines, { yPercent: 105, duration: 1.1, ease: 'expo.out', stagger: .07, delay: d + .05 }) });
-    splits.push(s);
-  } else if (intro) gsap.fromTo(intro, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: .9, ease: 'expo.out', delay: d, overwrite: 'auto' });
-
-  gsap.utils.toArray(view.querySelectorAll('.tile')).forEach((t, i) => {
-    gsap.fromTo(t.querySelector('.stage'), { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.15, ease: 'expo.inOut', delay: i < 3 ? d + .2 + i * .1 : 0,
-      scrollTrigger: i < 3 ? undefined : { trigger: t, start: 'top 92%', once: true } });
-    gsap.fromTo(t.querySelector('.strip'), { yPercent: 100, opacity: 0 }, { yPercent: 0, opacity: 1, duration: .8, ease: 'expo.out', overwrite: 'auto', delay: i < 3 ? d + .6 + i * .1 : .35,
-      scrollTrigger: i < 3 ? undefined : { trigger: t, start: 'top 92%', once: true } });
-  });
-
-  const hero = view.querySelector('.stage-hero');
-  if (hero) {
-    gsap.fromTo(hero, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.2, ease: 'expo.inOut', delay: d });
-    gsap.to(hero, { yPercent: 14, ease: 'none', scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true } });
-  }
-  view.querySelectorAll('.jrow').forEach(r => {
-    gsap.fromTo(r.querySelectorAll('.jcell'), { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.1, ease: 'expo.inOut', stagger: .08, scrollTrigger: { trigger: r, start: 'top 88%', once: true } });
-    gsap.fromTo(r.querySelectorAll('.jcell .pic'), { scale: 1.25 }, { scale: 1, duration: 1.6, ease: 'expo.out', stagger: .08, scrollTrigger: { trigger: r, start: 'top 88%', once: true } });
-  });
-  view.querySelectorAll('.feature').forEach(f => {
-    gsap.fromTo(f.querySelector('.feat-pic, .feat-vid'), { y: 80, rotation: -2.5, opacity: 0 }, { y: 0, rotation: 0, opacity: 1, duration: 1.2, ease: 'expo.out', scrollTrigger: { trigger: f, start: 'top 85%', once: true } });
-  });
-  view.querySelectorAll('.ptitle').forEach(p => {
-    gsap.fromTo(p.querySelectorAll('h2 > span'), { yPercent: 70, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 1, ease: 'expo.out', stagger: .1, scrollTrigger: { trigger: p, start: 'top 92%', once: true } });
-  });
-  view.querySelectorAll('.view-contact > *').forEach(d => {
-    gsap.fromTo(d, { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: .8, ease: 'expo.out', scrollTrigger: { trigger: d, start: 'top 94%', once: true } });
-  });
-  sideways(view, d);
-  footerMotion();
-  ScrollTrigger.refresh();
-}
-
-/* project pages: on wide screens the page scroll moves the pieces sideways */
-let sideMM = null;
-function sideways(view, d) {
-  const hs = view.querySelector('.hs'); if (!hs) { sideMM?.revert(); sideMM = null; return; }
-  const track = hs.querySelector('.hs-track'), bar = view.querySelector('.hs-bar span');
-  gsap.set(track, { x: 0 });
-  if (!reduce) {
-    gsap.fromTo(view.querySelectorAll('.hs-intro > *'), { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 1.1, ease: 'expo.out', stagger: .08, delay: d });
-    gsap.fromTo(view.querySelectorAll('.hs-item'), { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.3, ease: 'expo.inOut', stagger: .1, delay: d + .15 });
-  }
-  sideMM?.revert(); sideMM = gsap.matchMedia();
-  sideMM.add('(min-width: 900px)', () => {
-  const dist = () => Math.max(0, track.scrollWidth - innerWidth);
-  gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: hs, start: () => 'top top+=' + (document.querySelector('.bar')?.offsetHeight || 0), end: () => '+=' + dist(), pin: true, scrub: reduce ? true : .8, invalidateOnRefresh: true,
-    onUpdate: st => bar && gsap.set(bar, { scale: `${st.progress} 1` }),
-    onToggle: st => bar && gsap.to(bar.parentNode, { opacity: st.isActive ? 1 : 0, duration: .3 }) } });
+function pauseVideos(root) {
+  root.querySelectorAll('video').forEach(v => {
+    v.pause();
+    if (!v.muted) { v.muted = true; unmuted = null; const b = v.closest('.vid')?.querySelector('.vid-sound'); if (b) { b.setAttribute('aria-pressed', 'false'); b.textContent = 'sound off'; } }
   });
 }
 
-/* the footer heart hangs from its bail and swings with the scroll */
-let swingTo = null, lastY = 0;
-function footerMotion() {
-  const m = document.querySelector('.foot-name span'); if (!m || reduce) return;
-  gsap.fromTo(m, { yPercent: 100 }, { yPercent: 0, duration: 1.6, ease: 'expo.out', scrollTrigger: { trigger: '.foot', start: 'top 90%', once: true } });
-}
-if (!reduce) {
-  const svg = null;
-  if (svg) {
-    swingTo = gsap.quickTo(svg, 'rotation', { duration: 1.6, ease: 'elastic.out(1, .3)' });
-    gsap.ticker.add(() => { const y = window.scrollY, v = y - lastY; lastY = y; if (Math.abs(v) > .5) swingTo(gsap.utils.clamp(-10, 10, v * .35)); else swingTo(0); });
-  }
+/* ---------- reveal: pieces rise in once as they come into view ---------- */
+const rio = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); }
+}), { rootMargin: '0px 0px -6% 0px' }) : null;
+function reveal(view) {
+  view.querySelectorAll('.rv:not(.in)').forEach(el => { if (reduce || !rio) el.classList.add('in'); else rio.observe(el); });
 }
 
-/* ======================================================================
-   router + curtain
-   ====================================================================== */
-const views = Object.fromEntries([...document.querySelectorAll('main > .view')].map(v => [v.id, v]));
-const ALIAS = { '': 'work', top: 'work', hero: 'work', home: 'work', archive: 'work', details: 'work', lab: 'work', about: 'contact', info: 'contact', siesta: 'video', signshop: 'signs' };
-const resolve = h => { const k = decodeURIComponent(h.replace(/^#\/?/, '')); return views[k] ? k : (ALIAS[k] && views[ALIAS[k]] ? ALIAS[k] : 'work'); };
+/* ---------- router ---------- */
+const main = document.getElementById('main');
+const views = Object.fromEntries([...main.querySelectorAll(':scope > .view')].map(v => [v.id, v]));
+const ALIAS = { '': 'work', top: 'work', home: 'work', index: 'work', lab: 'work', archive: 'work', details: 'work', about: 'contact', info: 'contact', foot: 'contact', siesta: 'video', signshop: 'signs', fashion: 'modeling', painting: 'paper' };
+const resolve = h => { const k = decodeURIComponent(h.replace(/^#\/?/, '')); return views[k] ? k : (views[ALIAS[k]] ? ALIAS[k] : 'work'); };
 let current = null, busy = false, queued = null;
 const scrolls = {};
 
-const curtain = document.querySelector('.curtain');
-const cPath = curtain?.querySelector('path');
-const cMark = curtain?.querySelector('.curtain-mark');
-const cLabel = curtain?.querySelector('.curtain-label');
-const shape = { a: 100, b: 100, c: 100, d: 100 };
-const drawCurtain = () => cPath?.setAttribute('d', `M0 ${shape.a} C30 ${shape.b} 70 ${shape.b} 100 ${shape.a} L100 ${shape.c} C70 ${shape.d} 30 ${shape.d} 0 ${shape.c} Z`);
-
-function cover(label) {
-  return new Promise(res => {
-    Object.assign(shape, { a: 100, b: 100, c: 100, d: 100 }); drawCurtain();
-    gsap.set(curtain, { visibility: 'visible' });
-    cLabel.textContent = label || '';
-    gsap.timeline({ onComplete: res })
-      .to(shape, { b: 0, duration: .7, ease: 'power4.inOut', onUpdate: drawCurtain }, 0)
-      .to(shape, { a: 0, duration: .65, ease: 'power4.inOut', onUpdate: drawCurtain }, .08)
-      .fromTo([cMark, cLabel], { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .45, ease: 'expo.out', stagger: .06 }, .38)
-      
-  });
-}
-function uncover() {
-  return new Promise(res => {
-    gsap.timeline({ onComplete() { gsap.set(curtain, { visibility: 'hidden' }); res(); } })
-      .to([cMark, cLabel], { opacity: 0, y: -30, duration: .3, ease: 'power2.in', stagger: .04 }, 0)
-      .to(shape, { c: 0, duration: .8, ease: 'power4.inOut', onUpdate: drawCurtain }, .15)
-      .to(shape, { d: 0, duration: .85, ease: 'power4.inOut', onUpdate: drawCurtain }, .2);
-  });
-}
-
 function setOn(id) {
   Object.values(views).forEach(v => { const on = v.id === id; v.classList.toggle('is-on', on); v.setAttribute('aria-hidden', String(!on)); v.inert = !on; });
-  document.querySelectorAll('[data-nav]').forEach(a => { const k = a.dataset.nav; a.toggleAttribute('aria-current', k === id || (k === 'work' && views[id]?.classList.contains('view-project'))); if (a.hasAttribute('aria-current')) a.setAttribute('aria-current', 'page'); });
+  document.querySelectorAll('[data-nav]').forEach(a => {
+    const k = a.dataset.nav, on = k === id || (k === 'work' && views[id]?.classList.contains('view-project'));
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
   document.title = views[id].dataset.title || 'Valentina Mount';
-  const rs = document.documentElement.style, v = views[id];
-  rs.setProperty('--bg', v.dataset.field || '#ffffff'); rs.setProperty('--fg', v.dataset.ink || '#0a0a0a');
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', v.dataset.field || '#ffffff');
 }
 
-async function go(hash, { instant = false, pop = false } = {}) {
+async function go(hash, { pop = false, first = false } = {}) {
   const id = resolve(hash);
   if (busy) { queued = [hash, { pop }]; return; }
-  if (id === current) { if (lenis) lenis.scrollTo(0, { duration: 1.1 }); else window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); return; }
+  if (id === current) { window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); return; }
   busy = true;
-  const prev = current, next = views[id];
-  if (prev) scrolls[prev] = window.scrollY;
-  const label = next.querySelector('h2 .d')?.textContent || 'Work';
-  document.querySelector('.cur')?.classList.remove('is-on');
-  if (!instant && !reduce) await cover(id === 'work' ? 'Work' : id === 'contact' ? 'Contact' : label);
-  else if (!instant && reduce) await new Promise(r => gsap.to('main', { opacity: 0, duration: .15, onComplete: r }));
-  if (prev) { pauseStages(views[prev]); pauseVideos(views[prev]); }
+  if (current) {
+    scrolls[current] = window.scrollY;
+    if (!reduce) await main.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
+    pauseVideos(views[current]);
+  }
   setOn(id); current = id;
-  lenis?.resize();
-  if (pop && scrolls[id] != null) { if (lenis) lenis.scrollTo(scrolls[id], { immediate: true, force: true }); else window.scrollTo(0, scrolls[id]); }
-  else toTop();
-  initStages(next);
-  next.querySelectorAll('.vid[data-video]').forEach(initVideo);
-  if (!instant) (next.querySelector('h1, h2') || document.getElementById('main')).focus?.({ preventScroll: true });
-  enter(next, instant ? (reduce ? 0 : .55) : .3);
-  motions.forEach((m, s) => { if (next.contains(s)) { const r = s.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) m.play(); } });
-  if (!instant && !reduce) await uncover();
-  else if (!instant && reduce) gsap.to('main', { opacity: 1, duration: .15 });
+  window.scrollTo(0, pop && scrolls[id] != null ? scrolls[id] : 0);
+  views[id].querySelectorAll('.vid[data-video]').forEach(initVideo);
+  main.getAnimations().forEach(a => a.cancel());
+  if (!reduce) main.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: first ? 700 : 500, easing: EASE });
+  requestAnimationFrame(() => reveal(views[id]));
+  if (!first) views[id].querySelector('h1, h2')?.focus({ preventScroll: true });
   busy = false;
   if (queued) { const [h, o] = queued; queued = null; go(h, o); }
 }
@@ -409,68 +155,54 @@ document.addEventListener('click', e => {
 window.addEventListener('popstate', () => go(location.hash, { pop: true }));
 window.addEventListener('hashchange', () => { if (resolve(location.hash) !== current) go(location.hash); });
 
-/* ======================================================================
-   viewer
-   ====================================================================== */
+/* ---------- viewer ---------- */
 const lb = document.getElementById('lightbox');
 const lbStage = lb?.querySelector('.lightbox-stage');
 let lbOpen = false, lbGroup = [], lbIndex = 0, lbFrom = null;
 const lbInert = on => document.querySelectorAll('body > .skip, body > header, body > main, body > footer').forEach(n => { n.inert = on; });
 function lbList() {
-  const seen = new Set(), out = [], v = views[current] || document;
-  const push = id => { if (!seen.has(id) && byId(id) && byId(id).type !== 'MOV') { seen.add(id); out.push(id); } };
-  v.querySelectorAll('.lb[data-lb]:not([data-lb-alias])').forEach(b => push(b.dataset.lb));
-  v.querySelectorAll('.lb[data-lb]').forEach(b => push(b.dataset.lb));
+  const seen = new Set(), out = [];
+  (views[current] || document).querySelectorAll('.lb[data-lb]').forEach(b => { const id = b.dataset.lb; if (!seen.has(id) && byId(id)) { seen.add(id); out.push(id); } });
   return out;
-}
-function flipFrom(from, to) {
-  const s = Math.max(from.width / to.width, from.height / to.height);
-  const ix = Math.max(0, (to.width * s - from.width) / 2 / s), iy = Math.max(0, (to.height * s - from.height) / 2 / s);
-  return { x: from.left + from.width / 2 - (to.left + to.width / 2), y: from.top + from.height / 2 - (to.top + to.height / 2), scale: s, clipPath: `inset(${iy}px ${ix}px)`, transformOrigin: '50% 50%' };
 }
 function renderLb(f) {
   lbStage.querySelector('.pic')?.remove();
   lbStage.insertAdjacentHTML('afterbegin', picHTML(f, { sizes: '92vw', maxWidth: 1600, ar: false }).replace('loading="lazy"', 'loading="eager"'));
   const p = lbStage.querySelector('.pic');
   p.style.setProperty('--ar', `${f.w}/${f.h}`); p.style.setProperty('--arn', (f.w / f.h).toFixed(4));
-  lb.querySelector('.lightbox-text .t').textContent = '';
-  lb.querySelector('.lightbox-text .m').textContent = '';
-  lb.querySelector('.where').textContent = current === 'work' ? '' : views[current]?.querySelector('h2 .d')?.textContent || '';
-  lb.querySelector('.pos').textContent = `${pad(lbIndex + 1)} / ${pad(lbGroup.length)}`;
+  lb.querySelector('.where').textContent = views[current]?.querySelector('h2')?.textContent || '';
+  lb.querySelector('.pos').textContent = `${lbIndex + 1} / ${lbGroup.length}`;
   lb.querySelectorAll('.lightbox-nav').forEach(b => { b.hidden = lbGroup.length < 2; });
   [1, -1].forEach(d => { const nf = byId(lbGroup[(lbIndex + d + lbGroup.length) % lbGroup.length]); if (nf) { const im = new Image(); im.src = `assets/img/${nf.id}-${nf.w >= 960 ? 960 : 480}.webp`; } });
+  return p;
 }
 function openLb(id, from) {
   const f = byId(id); if (!lb || !f) return;
   lbGroup = lbList(); lbIndex = Math.max(0, lbGroup.indexOf(id)); lbFrom = from;
-  lbOpen = true; lb.hidden = false; lbInert(true); lenis?.stop(); document.body.style.overflow = 'hidden';
-  renderLb(f);
-  const p = lbStage.querySelector('.pic');
-  if (from && !reduce) {
-    gsap.fromTo(p, flipFrom(from.getBoundingClientRect(), p.getBoundingClientRect()), { x: 0, y: 0, scale: 1, clipPath: 'inset(0px 0px)', duration: .7, ease: 'expo.out', clearProps: 'transform,clipPath' });
-    gsap.fromTo(lb, { backgroundColor: 'rgba(255,255,255,0)' }, { backgroundColor: 'rgba(255,255,255,1)', duration: .4 });
-    gsap.fromTo(lb.querySelectorAll('.lightbox-bar, .lightbox-cap'), { opacity: 0 }, { opacity: 1, duration: .4, delay: .15 });
+  lbOpen = true; lb.hidden = false; lbInert(true); document.body.style.overflow = 'hidden';
+  const p = renderLb(f);
+  if (!reduce) {
+    lb.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+    p.animate([{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 500, easing: EASE });
   }
   lb.querySelector('.lightbox-close')?.focus();
 }
 function stepLb(dir) {
   if (lbGroup.length < 2) return;
   lbIndex = (lbIndex + dir + lbGroup.length) % lbGroup.length;
-  const f = byId(lbGroup[lbIndex]), old = lbStage.querySelector('.pic');
-  if (reduce || !old) { renderLb(f); return; }
-  gsap.to(old, { xPercent: dir * -8, opacity: 0, duration: .22, ease: 'power2.in', onComplete() {
-    renderLb(f); gsap.fromTo(lbStage.querySelector('.pic'), { xPercent: dir * 8, opacity: 0 }, { xPercent: 0, opacity: 1, duration: .45, ease: 'expo.out' });
-  } });
+  const p = renderLb(byId(lbGroup[lbIndex]));
+  if (!reduce) p.animate([{ opacity: 0, transform: `translateX(${dir * 24}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: EASE });
 }
-function closeLb() {
+async function closeLb() {
   if (!lbOpen) return;
-  const done = () => { lb.hidden = true; lbOpen = false; lbInert(false); lenis?.start(); document.body.style.overflow = ''; gsap.set(lb, { clearProps: 'opacity,backgroundColor' }); lbFrom?.focus?.({ preventScroll: true }); };
-  if (reduce) return done();
-  gsap.to(lb, { opacity: 0, duration: .28, onComplete: done });
+  if (!reduce) await lb.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
+  lb.getAnimations().forEach(a => a.cancel());
+  lb.hidden = true; lbOpen = false; lbInert(false); document.body.style.overflow = '';
+  lbFrom?.focus?.({ preventScroll: true });
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('.lb[data-lb]');
-  if (b && !b.closest('#lightbox')) { e.preventDefault(); openLb(b.dataset.lb, b.querySelector('.pic') || b); }
+  if (b && !b.closest('#lightbox')) { e.preventDefault(); openLb(b.dataset.lb, b); }
 });
 lb?.querySelector('.lightbox-close')?.addEventListener('click', closeLb);
 lb?.querySelector('.lightbox-nav.prev')?.addEventListener('click', () => stepLb(-1));
@@ -489,43 +221,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Tab') { const f = [...lb.querySelectorAll('button:not([hidden])')]; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } }
 });
 
-/* ======================================================================
-   cursor label
-   ====================================================================== */
-if (fine && !reduce) {
-  const cur = document.querySelector('.cur'), label = cur.querySelector('.cur-label');
-  html.classList.add('has-cur');
-  const xTo = gsap.quickTo(cur, 'x', { duration: .25, ease: 'power3' }), yTo = gsap.quickTo(cur, 'y', { duration: .25, ease: 'power3' });
-  let lastT = null;
-  window.addEventListener('pointermove', e => {
-    xTo(e.clientX); yTo(e.clientY);
-    const t = e.target.closest?.('[data-cursor]');
-    if (t !== lastT) {
-      lastT = t;
-      if (t) { const v = t.dataset.cursor; label.textContent = v === 'open' ? 'Open' : v === 'play' ? 'Play' : `View ${v}`; }
-      cur.classList.toggle('is-on', !!t);
-    }
-  }, { passive: true });
-  document.addEventListener('mouseleave', () => cur.classList.remove('is-on'));
-}
-
-/* ======================================================================
-   boot: the curtain starts closed (with the mark) and opens on the first view
-   ====================================================================== */
-async function boot() {
-  const first = resolve(location.hash);
-  if (!reduce && curtain) {
-    Object.assign(shape, { a: 0, b: 0, c: 100, d: 100 }); drawCurtain();
-    gsap.set(curtain, { visibility: 'visible' }); gsap.set(cMark, { opacity: 1 });
-    cLabel.textContent = 'Valentina Mount'; gsap.set(cLabel, { opacity: 1 });
-  }
-  await Promise.race([document.fonts?.ready, wait(1500)]);
-  await go(first === 'contact' ? '#work' : location.hash, { instant: true });
-  if (!reduce && curtain) { await wait(350); await uncover(); }
-  if (first === 'contact') go('#contact');
-  window.addEventListener('load', () => { ScrollTrigger.refresh(); lenis?.resize(); }, { once: true });
-}
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-document.addEventListener('visibilitychange', () => { if (document.hidden) gsap.ticker.sleep?.(); else gsap.ticker.wake?.(); });
+/* ---------- boot ---------- */
+go(location.hash, { first: true });
 
 })();
